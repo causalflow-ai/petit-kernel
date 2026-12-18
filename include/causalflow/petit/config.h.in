@@ -1,2 +1,3 @@
 #cmakedefine WITH_CUDA
 #cmakedefine WITH_ROCM
+#cmakedefine WITH_XPU

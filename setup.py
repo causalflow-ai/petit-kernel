@@ -33,15 +33,26 @@ class CMakeBuild(build_ext):
             f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={extdir}",
             f"-DCMAKE_BUILD_TYPE={cfg}",
             f"-DLIBRARY_OUTPUT_NAME={os.path.splitext(output_name)[0]}",
-            "-DWITH_ROCM=ON",
             "-DWITH_PYTHON=ON",
             "-GNinja",
         ]
 
+        xpu = os.getenv("WITH_XPU") == "1"
+        if xpu:
+            import torch
+            cmake_args.extend([
+                "-DWITH_XPU=ON", "-DWITH_ROCM=OFF",
+                f"-DPython_EXECUTABLE={sys.executable}",
+                f"-DTorch_DIR={torch.utils.cmake_prefix_path}/Torch",
+            ])
+        else:
+            cmake_args.extend(["-DWITH_ROCM=ON", "-DWITH_XPU=OFF"])
+
         if "CMAKE_ARGS" in os.environ:
             cmake_args += [item for item in os.environ["CMAKE_ARGS"].split(" ") if item]
 
-        build_temp = os.path.join(self.build_temp, ext.name)
+        # CMake caches both the backend and the host compiler.
+        build_temp = os.path.join(self.build_temp, ext.name + (".xpu" if xpu else ""))
         os.makedirs(build_temp, exist_ok=True)
 
         subprocess.check_call(["cmake", ext.sourcedir] + cmake_args, cwd=build_temp)
@@ -52,6 +63,7 @@ class CMakeBuild(build_ext):
 
 setup(
     name="petit_kernel",
+    license_files=["LICENSE.txt", "lib/hal/xpu/LICENSE"],
     ext_modules=[CMakeExtension("petit_kernel.ops")],
     cmdclass={"build_ext": CMakeBuild},
     zip_safe=False,

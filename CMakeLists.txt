@@ -5,18 +5,29 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(HUNTER_PACKAGES gflags GTest abseil fmt spdlog RapidJSON)
-set(HUNTER_FILEPATH_CONFIG ${CMAKE_SOURCE_DIR}/cmake/hunter_config.cmake)
+option(WITH_XPU "Build the Intel Xe2 SYCL backend" OFF)
+if (WITH_XPU AND WITH_ROCM)
+  message(FATAL_ERROR "Select one GPU backend per build")
+endif()
 
-include(FetchContent)
-set(FETCHCONTENT_BASE_DIR "${CMAKE_BINARY_DIR}/_deps")
+if (NOT WITH_XPU)
+  set(HUNTER_PACKAGES gflags GTest abseil fmt spdlog RapidJSON)
+  set(HUNTER_FILEPATH_CONFIG ${CMAKE_SOURCE_DIR}/cmake/hunter_config.cmake)
 
-FetchContent_Declare(SetupHunter GIT_REPOSITORY https://github.com/cpp-pm/gate)
-FetchContent_MakeAvailable(SetupHunter)
+  include(FetchContent)
+  set(FETCHCONTENT_BASE_DIR "${CMAKE_BINARY_DIR}/_deps")
+
+  FetchContent_Declare(SetupHunter GIT_REPOSITORY https://github.com/cpp-pm/gate)
+  FetchContent_MakeAvailable(SetupHunter)
+endif()
 
 project(petit_kernel LANGUAGES CXX)
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake")
+
+if (WITH_XPU)
+  include(xpu)
+endif()
 
 if (WITH_ROCM)
   message(STATUS "Building with ROCm support")
@@ -44,11 +55,13 @@ else()
     add_compile_options(-Werror)
 endif()
 
-find_package(fmt CONFIG REQUIRED)
-find_package(gflags CONFIG REQUIRED)
-find_package(GTest CONFIG REQUIRED)
+if (NOT WITH_XPU)
+  find_package(fmt CONFIG REQUIRED)
+  find_package(gflags CONFIG REQUIRED)
+  find_package(GTest CONFIG REQUIRED)
+  find_package(TBB REQUIRED COMPONENTS tbb)
+endif()
 find_package(absl CONFIG REQUIRED)
-find_package(TBB REQUIRED COMPONENTS tbb)
 
 enable_testing()
 
@@ -56,4 +69,6 @@ configure_file(include/causalflow/petit/config.h.in ${CMAKE_BINARY_DIR}/include/
 include_directories(include lib ${CMAKE_BINARY_DIR}/include)
 
 add_subdirectory(lib)
-add_subdirectory(tools)
+if (NOT WITH_XPU)
+  add_subdirectory(tools)
+endif()

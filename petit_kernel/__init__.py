@@ -12,6 +12,8 @@ from .moe_mxfp4 import (
 )
 from .ops import PetitSolutionHints
 
+_WITH_XPU = getattr(ops, "WITH_XPU", False)
+
 
 class DataType(enum.Enum):
     int4 = 0
@@ -985,6 +987,8 @@ def process_nvfp4_scales(
 
 
 def repack_mxfp4(qw: torch.Tensor, size_n: int, size_k: int) -> torch.Tensor:
+    if _WITH_XPU:
+        return ops.repack_mxfp4(qw, size_n, size_k)
     return ops.repack_nvfp4(qw, size_n, size_k)
 
 
@@ -1054,7 +1058,7 @@ def _check_common_fmoe_matmul_1stage_args(
     w2_scale: torch.Tensor,
     num_persistent_tgs: int,
 ) -> tuple[int, int, int]:
-    if input_q.device.type != "cuda":
+    if input_q.device.type != ("xpu" if _WITH_XPU else "cuda"):
         raise RuntimeError("input_q must be on GPU")
 
     device = input_q.device
@@ -1425,11 +1429,7 @@ def fused_moe_bf16_mxfp4(
     w2_bias: torch.Tensor | None = None,
 ) -> torch.Tensor:
     if out is None:
-        out = torch.zeros(
-            (hidden_states.size(0), hidden_states.size(1)),
-            dtype=torch.bfloat16,
-            device=hidden_states.device,
-        )
+        out = torch.empty_like(hidden_states, memory_format=torch.contiguous_format)
     tokens = hidden_states.size(0)
     dim = hidden_states.size(1)
     experts = w2_q.size(0)
@@ -1455,7 +1455,8 @@ def fused_moe_bf16_mxfp4(
         int(num_persistent_tgs),
     )
 
-    out.zero_()
+    if not _WITH_XPU:
+        out.zero_()  # ROCm accumulates into out. XPU writes every element.
     return ops.fmoe_matmul_1stage(
         out,
         hidden_states,
@@ -1510,3 +1511,8 @@ __all__ = [
     "repack_mxfp4",
     "repack_nvfp4",
 ]
+
+if _WITH_XPU:
+    from .ops import fused_moe_mxfp4_topk, mul_mxfp8_a16, repack_mxfp8
+
+    __all__ += ["fused_moe_mxfp4_topk", "mul_mxfp8_a16", "repack_mxfp8"]

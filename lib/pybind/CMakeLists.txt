@@ -1,3 +1,18 @@
+if (WITH_XPU)
+    add_library(petit_kernels MODULE xpu.cc ../moe/xpu/binding.cc)
+    find_library(TORCH_PYTHON_LIBRARY torch_python PATHS "${TORCH_INSTALL_PREFIX}/lib" REQUIRED)
+    find_library(C10_XPU_LIBRARY c10_xpu PATHS "${TORCH_INSTALL_PREFIX}/lib" REQUIRED)
+    target_compile_options(petit_kernels PRIVATE -fsycl -fsycl-host-only)
+    target_include_directories(petit_kernels SYSTEM PRIVATE ${TORCH_INCLUDE_DIRS} ${Python_INCLUDE_DIRS})
+    target_link_libraries(petit_kernels PRIVATE causalflow-petit-xpu-quantization
+        causalflow-petit-xpu-moe ${TORCH_PYTHON_LIBRARY} ${C10_XPU_LIBRARY} ${TORCH_LIBRARIES})
+    if (NOT LIBRARY_OUTPUT_NAME)
+        set(LIBRARY_OUTPUT_NAME ops)
+    endif()
+    set_target_properties(petit_kernels PROPERTIES PREFIX "" OUTPUT_NAME "${LIBRARY_OUTPUT_NAME}")
+    return()
+endif()
+
 add_library(petit_kernels SHARED
     fp4.cc
     mega_moe.cc

@@ -192,7 +192,19 @@ def main():
         help=f"Data type of matrix C (default: {DEFAULT_CTYPE})",
     )
 
+    parser.add_argument("--seed", type=int, help="Input seed for the XPU backend")
     args = parser.parse_args()
+    if args.backend == "xpu":
+        import secrets
+        import torch
+        from xpu import matmul
+
+        if args.seed is None:
+            args.seed = secrets.randbits(31)
+        torch.manual_seed(args.seed)
+        for m, n, k in ENTRIES:
+            matmul(m, n, k, args, WARMUP, REPEAT)
+        return
 
     for m, n, k in ENTRIES:
         run_benchmark(m, n, k, args)
