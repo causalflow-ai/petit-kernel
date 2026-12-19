@@ -11,7 +11,12 @@ or without native FP4 arithmetic.
 - Fused MoE kernels for BF16 and MXFP4 workloads
 - Experimental single-node MegaMoE kernels with BF16 and MXFP4 activations
 
-## Requirements
+## Intel XPU
+
+The optional [Intel Xe2 backend](docs/XPU.md) supports MXFP4 dense and
+fused MoE operations and MXFP8 projections on Arc Pro B70.
+
+## AMD requirements
 
 - AMD CDNA2, CDNA3, or CDNA4 GPUs (MI200, MI300, or MI350 series)
 - ROCm 6.2 or later

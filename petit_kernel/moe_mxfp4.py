@@ -245,6 +245,12 @@ def repack_moe_kernel_layout(
         # All W4 schedules use weight as MFMA operand A and therefore share
         # the same adjacent-N accumulator ownership and bias permutation.
         return _repack_mxfp4_bias(data)
+    from . import ops
+
+    if getattr(ops, "WITH_XPU", False):
+        _require(data.device.type == "xpu", "pack MoE weights and scales on XPU")
+        _require(layout == MoeKernelLayout.native_mxfp4, "XPU uses native_mxfp4")
+        return ops.repack_moe_mxfp4(data, scales_e8m0)
     if layout == MoeKernelLayout.native_mxfp4:
         return _repack_native_mxfp4(data, scales_e8m0)
     return _repack_petit_mxfp4(data, scales_e8m0, petit_format=petit_format)
